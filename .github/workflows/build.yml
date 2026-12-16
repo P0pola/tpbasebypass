@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: MSVC VS2026 (${{ matrix.configuration }} | ${{ matrix.platform }})
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+        platform: [x64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild (Visual Studio 2026)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Solution
+        shell: pwsh
+        run: |
+          msbuild TPGate.sln `
+            /m `
+            /p:Configuration=${{ matrix.configuration }} `
+            /p:Platform=${{ matrix.platform }} `
+            /v:minimal
+
+      - name: Run Unit Tests
+        shell: pwsh
+        run: |
+          .\build\bin\${{ matrix.platform }}\${{ matrix.configuration }}\tpgate_tests.exe
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TPGate-${{ matrix.platform }}-${{ matrix.configuration }}
+          path: |
+            build/bin/${{ matrix.platform }}/${{ matrix.configuration }}/tpgate.dll
+            build/bin/${{ matrix.platform }}/${{ matrix.configuration }}/tpgate.pdb
+          if-no-files-found: error
